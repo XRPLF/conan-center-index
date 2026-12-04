@@ -44,7 +44,9 @@ class SociConan(ConanFile):
         cmake_layout(self, src_folder="src")
 
     def build_requirements(self):
-        self.tool_requires("cmake/[>=3.23 <4]")
+        # soci 4.1 declares cmake_minimum_required(VERSION 3.23...3.31), which CMake 4 accepts.
+        # CMake 3 does not know the Visual Studio 2026 generator.
+        self.tool_requires("cmake/[>=3.23 <5]")
 
     def requirements(self):
         self.requires("fmt/[>=9 <13]")
@@ -97,6 +99,8 @@ class SociConan(ConanFile):
         deps.set_property("libpq", "cmake_additional_variables_prefixes", ["POSTGRESQL"])
         deps.set_property("sqlite3", "cmake_file_name", "SQLite3")
         deps.set_property("sqlite3", "cmake_additional_variables_prefixes", ["SQLITE3"])
+        # With CMake 4.3 or newer, soci expects the new name of the SQLite target.
+        deps.set_property("sqlite3", "cmake_target_aliases", ["SQLite3::SQLite3"])
         deps.generate()
 
     def build(self):
