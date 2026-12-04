@@ -29,7 +29,7 @@ class EdDonnaConan(ConanFile):
     }
 
     def requirements(self):
-        self.requires("openssl/[>=1.1 <4]")
+        self.requires("openssl/[>=1.1 <5]")
 
     def export_sources(self):
         copy(

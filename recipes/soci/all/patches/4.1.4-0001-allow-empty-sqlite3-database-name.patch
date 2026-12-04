@@ -1,0 +1,13 @@
+--- a/src/backends/sqlite3/session.cpp
++++ b/src/backends/sqlite3/session.cpp
+@@ -126,7 +126,9 @@
+     params.get_option("vfs", vfs);
+     params.get_option("foreign_keys", foreignKeys);
+ 
+-    if (dbname.empty())
++    // An empty connection string opens a private, temporary database, see
++    // https://www.sqlite.org/c3ref/open.html
++    if (dbname.empty() && !connectString.empty())
+     {
+         throw soci_error("Database name must be specified");
+     }

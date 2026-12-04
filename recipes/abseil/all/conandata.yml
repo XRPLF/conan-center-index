@@ -40,6 +40,10 @@ patches:
     - patch_file: "patches/20260526.0-fix-strings-self-reference.patch"
   "20260107.1":
     - patch_file: "patches/20260107.1-0001-fix-heterogeneous_lookup-flag.patch"
+    - patch_file: "patches/20260107.1-0002-fix-gcc-ubsan-constexpr-bug.patch"
+      patch_description: "Gcc ubsan constexpr compilation fix."
+      patch_type: "bugfix"
+      patch_source: "https://github.com/abseil/abseil-cpp/issues/1634"
   "20250127.0":
     - patch_file: "patches/0001-fix-absl-gcc-ubsan-constexpr-bug.patch"
       patch_description: "Gcc ubsan constexpr compilation fix."
