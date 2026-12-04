@@ -24,9 +24,9 @@ class MptCryptoConan(ConanFile):
     }
 
     def requirements(self):
-        self.requires("openssl/[>=3.5 <4]")
+        self.requires("openssl/[>=3.5 <5]")
         # The public headers include <secp256k1.h>
-        self.requires("secp256k1/0.7.1", transitive_headers=True)
+        self.requires("secp256k1/0.8.0", transitive_headers=True)
 
     def source(self):
         get(self, **self.conan_data["sources"][self.version], strip_root=True)
