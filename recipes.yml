@@ -17,3 +17,4 @@ recipes:
   - wasmi/1.0.6
   - wasmi/1.0.9
   - xrpl-rpc-spec/0.1.30
+  - riptide/1.0.0
