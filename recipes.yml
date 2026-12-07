@@ -17,3 +17,5 @@ recipes:
   - wasmi/1.0.6
   - wasmi/1.0.9
   - xrpl-rpc-spec/0.1.30
+
+  - net-probe/0.0.1
