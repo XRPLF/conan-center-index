@@ -2,3 +2,8 @@ sources:
   "4.1.4":
     url: "https://github.com/SOCI/soci/archive/v4.1.4.tar.gz"
     sha256: "144f017cccc2e2d806badb3313d6ab3c67a1925bccaa747a46fb3907108a615d"
+patches:
+  "4.1.4":
+    - patch_file: "patches/4.1.4-0001-allow-empty-sqlite3-database-name.patch"
+      patch_description: "Accept an empty SQLite3 connection string, which opens a private temporary database, as soci 4.0 did"
+      patch_type: "bugfix"

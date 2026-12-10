@@ -1,6 +1,6 @@
 # The folder of each version is looked up in recipes/<name>/config.yml.
 recipes:
-  - abseil/20250127.0
+  - abseil/20260107.1
   - boost/1.91.0
   - corrosion/0.6.1
   - ed25519/2015.03
@@ -12,8 +12,9 @@ recipes:
   - openssl/3.6.5
   - opentelemetry-cpp/1.27.0
   - opentelemetry-cpp/1.28.0
-  - secp256k1/0.7.1
-  - snappy/1.1.10
+  - secp256k1/0.8.0
+  - snappy/1.2.1
+  - soci/4.1.4
   - wasm-xrplf/2.4.1-xrplf
   - wasmi/1.0.6
   - wasmi/1.0.9
