@@ -1,6 +1,4 @@
 versions:
-  "1.86.0":
-    folder: "all"
   "1.84.0":
     folder: "all"
   "1.81.1":
