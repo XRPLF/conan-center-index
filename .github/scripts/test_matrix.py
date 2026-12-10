@@ -78,7 +78,7 @@ def main() -> None:
         "options": " ".join(xrpld_options(args.xrpld)),
         # So that all the test jobs use the same commit, even if develop moves on.
         "xrpld_sha": run("git", "-C", str(args.xrpld), "rev-parse", "HEAD").strip(),
-        "linux_image": linux["image"]["build"].format(distro="ubuntu"),
+        "linux_image": linux["image"]["build"].replace("{distro}", "ubuntu"),
     }
     for key, value in outputs.items():
         print(f"{key}={value}")

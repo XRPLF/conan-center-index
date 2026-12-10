@@ -22,7 +22,7 @@ class TestPackageConan(ConanFile):
 
     def requirements(self):
         self.requires(self.tested_reference_str)
-        self.requires("xrpl/3.4.1")
+        self.requires("xrpl/3.5.0")
         self.requires("boost/1.91.0", override=True)
 
     def build(self):
