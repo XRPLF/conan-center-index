@@ -1,4 +1,11 @@
 sources:
+  "1.86.0":
+    source:
+      url: "https://github.com/grpc/grpc/archive/refs/tags/v1.86.0.tar.gz"
+      sha256: "03d350c8823a82a01612032a564a98d98bf20755d66dbc23107a853c5517cf32"
+    grpc-proto:
+      url: "https://github.com/grpc/grpc-proto/archive/dd549fc4ed04b60b0fdd3866b82ef0a7c87c6e4f.tar.gz"
+      sha256: "6aaa807572edfe307eaddc15161ce684d02d054e3fca36b38993efc85575ddfa"
   "1.84.0":
     source:
       url: "https://github.com/grpc/grpc/archive/refs/tags/v1.84.0.tar.gz"
@@ -19,6 +26,11 @@ sources:
       url: "https://github.com/grpc/grpc/archive/refs/tags/v1.81.1.tar.gz"
       sha256: "48ae0d05f87206112d9e9144a923191ee1e482141a70686ec58dc86d0b40fddc"
 patches:
+  "1.86.0":
+    - patch_file: "patches/v1.86.x/0001-Fix-build-with-OpenSSL-4.patch"
+      patch_description: "X509_get_subject_name() returns a const pointer in OpenSSL 4"
+      patch_type: "backport"
+      patch_source: "https://github.com/grpc/grpc/commit/0c12becd38643e18b5ff8a7032bea9ff0ec267d0"
   "1.54.3":
     - patch_file: "patches/v1.50.x/002-CMake-Add-gRPC_USE_SYSTEMD-option-34384.patch"
   "1.81.1":
