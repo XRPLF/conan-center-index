@@ -73,6 +73,10 @@ patches:
     - patch_file: "patches/1.88.0-locale-iconv-library-option.patch"
       patch_description: "Optional flag to specify iconv from either libc of libiconv"
       patch_type: "conan"
+    - patch_file: "patches/1.91.0-icl-interval-lookup-libcpp22.patch"
+      patch_description: "Make interval lookups in Boost.ICL work with libc++ 22 and later"
+      patch_type: "official"
+      patch_source: "https://github.com/boostorg/icl/pull/54"
   "1.90.0":
     - patch_file: "patches/1.88.0-locale-iconv-library-option.patch"
       patch_description: "Optional flag to specify iconv from either libc of libiconv"
