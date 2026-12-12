@@ -118,7 +118,7 @@ jobs:
           persist-credentials: false
 
       - name: Prepare runner
-        uses: XRPLF/actions/prepare-runner@ba4475f58ef1ee5432a99db6f1d79911bf32e703
+        uses: XRPLF/actions/prepare-runner@98df7bac3bcbea342c2da67a179bec8861f20658
         with:
           enable_ccache: false
 
@@ -136,6 +136,9 @@ jobs:
 
       - name: Setup Conan
         run: |
+          # Create remotes.json first. On Windows, `conan remote add` fails when
+          # it has to create that file itself.
+          conan remote list
           ./.xrpld/conan/init.sh
           conan remote list
 
