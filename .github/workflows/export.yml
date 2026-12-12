@@ -134,12 +134,18 @@ jobs:
         with:
           compiler: ${{ matrix.platform.compiler }}
 
-      - name: Setup Conan
+      # Conan creates remotes.json lazily, and on Windows the replace right after
+      # creation in "conan remote add" can fail with "Access is denied".
+      - name: Create the remotes file
         run: |
-          # Create remotes.json first. On Windows, `conan remote add` fails when
-          # it has to create that file itself.
           conan remote list
+
+      - name: Install the Conan configuration, profiles and remote
+        run: |
           ./.xrpld/conan/init.sh
+
+      - name: List remotes
+        run: |
           conan remote list
 
       - name: Create the recipe-test profile
