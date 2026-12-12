@@ -6,8 +6,8 @@ from conan.tools.files import (
     apply_conandata_patches,
     copy,
     export_conandata_patches,
+    get,
 )
-from conan.tools.scm import Git
 
 required_conan_version = ">=2.0.0"
 
@@ -48,8 +48,7 @@ class EdDonnaConan(ConanFile):
         cmake_layout(self, src_folder="src")
 
     def source(self):
-        git = Git(self)
-        git.fetch_commit(**self.conan_data["sources"][self.version])
+        get(self, **self.conan_data["sources"][self.version], strip_root=True)
         apply_conandata_patches(self)
 
     def generate(self):

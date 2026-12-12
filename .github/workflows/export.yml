@@ -118,7 +118,7 @@ jobs:
           persist-credentials: false
 
       - name: Prepare runner
-        uses: XRPLF/actions/prepare-runner@ba4475f58ef1ee5432a99db6f1d79911bf32e703
+        uses: XRPLF/actions/prepare-runner@98df7bac3bcbea342c2da67a179bec8861f20658
         with:
           enable_ccache: false
 
@@ -134,9 +134,18 @@ jobs:
         with:
           compiler: ${{ matrix.platform.compiler }}
 
-      - name: Setup Conan
+      # Conan creates remotes.json lazily, and on Windows the replace right after
+      # creation in "conan remote add" can fail with "Access is denied".
+      - name: Create the remotes file
+        run: |
+          conan remote list
+
+      - name: Install the Conan configuration, profiles and remote
         run: |
           ./.xrpld/conan/init.sh
+
+      - name: List remotes
+        run: |
           conan remote list
 
       - name: Create the recipe-test profile
