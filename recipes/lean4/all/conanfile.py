@@ -5,6 +5,7 @@ from io import StringIO
 from conan import ConanFile
 from conan.errors import ConanException, ConanInvalidConfiguration
 from conan.tools.cmake import CMake, CMakeToolchain, cmake_layout
+from conan.tools.files import copy, replace_in_file
 from conan.tools.gnu import PkgConfigDeps
 from conan.tools.scm import Git
 
@@ -28,12 +29,19 @@ class Lean4Conan(ConanFile):
 
     settings = "os", "arch", "compiler", "build_type"
 
+    # The libraries that every Lean program links, by dependency.
+    _bundled_libs = {"gmp": ["gmp"], "libuv": ["uv"], "openssl": ["ssl", "crypto"]}
+
     def layout(self):
         cmake_layout(self, src_folder="src")
 
     def validate(self):
         if self.settings.compiler == "msvc":
             raise ConanInvalidConfiguration(f"{self.ref}: MSVC is not supported")
+        # The package carries their static libraries, see build().
+        for name in self._bundled_libs:
+            if self.dependencies[name].options.get_safe("shared"):
+                raise ConanInvalidConfiguration(f"{self.ref}: {name} must be a static library")
 
     def requirements(self):
         self.requires("gmp/6.3.0")
@@ -47,6 +55,15 @@ class Lean4Conan(ConanFile):
     def source(self):
         source = self.conan_data["sources"][self.version]
         Git(self).fetch_commit(source["url"], source["commit"])
+        # Lean compiles these linker flags into its runtime, and lake links every program with
+        # them. Name the libraries, as the paths are in the Conan cache of the builder.
+        cmakelists = os.path.join(self.source_folder, "src", "CMakeLists.txt")
+        append = "string(APPEND LEAN_EXTRA_LINKER_FLAGS"
+        replace_in_file(self, cmakelists, f'{append} " ${{GMP_LIBRARIES}}")', f'{append} " -lgmp")')
+        replace_in_file(self, cmakelists, f'{append} " ${{OPENSSL_LIBRARIES_STR}}")', f'{append} " -lssl -lcrypto")')
+        # libuv's flags are from pkg-config: keep its system libraries.
+        join = 'string(JOIN " " LIBUV_LDFLAGS ${LIBUV_LDFLAGS})'
+        replace_in_file(self, cmakelists, join, f'list(FILTER LIBUV_LDFLAGS EXCLUDE REGEX "^-L")\n  {join}')
 
     def generate(self):
         # Lean only builds with Makefiles, and configures its two stages as
@@ -87,6 +104,12 @@ class Lean4Conan(ConanFile):
         deps.generate()
 
     def build(self):
+        # lib/lean is the only folder that leanc and lake always search, and Lean installs all of
+        # it. The copies make the package independent of where its dependencies are.
+        libdir = os.path.join(self.build_folder, "stage1", "lib", "lean")
+        for name, libs in self._bundled_libs.items():
+            for lib in libs:
+                copy(self, f"lib{lib}.a", src=self.dependencies[name].cpp_info.libdir, dst=libdir)
         cmake = CMake(self)
         cmake.configure()
         cmake.build()
