@@ -5,7 +5,8 @@ from io import StringIO
 from conan import ConanFile
 from conan.errors import ConanException, ConanInvalidConfiguration
 from conan.tools.cmake import CMake, CMakeToolchain, cmake_layout
-from conan.tools.files import copy, replace_in_file
+from conan.tools.env import Environment
+from conan.tools.files import apply_conandata_patches, export_conandata_patches
 from conan.tools.gnu import PkgConfigDeps
 from conan.tools.scm import Git
 
@@ -18,7 +19,10 @@ class Lean4Conan(ConanFile):
     the release commit so that its githash, which lake keys its traces on,
     matches mathlib's olean cache.
 
-    Building needs git and network access (cadical, mimalloc, leantar)."""
+    Building needs git and network access (cadical, mimalloc, leantar).
+
+    leanc and lake link gmp, libuv and OpenSSL by name. In a Conan environment
+    the package puts the folders of those dependencies in LIBRARY_PATH."""
 
     name = "lean4"
     description = "The Lean 4 theorem prover and toolchain"
@@ -29,8 +33,11 @@ class Lean4Conan(ConanFile):
 
     settings = "os", "arch", "compiler", "build_type"
 
-    # The libraries that every Lean program links, by dependency.
-    _bundled_libs = {"gmp": ["gmp"], "libuv": ["uv"], "openssl": ["ssl", "crypto"]}
+    # Every Lean program links the libraries of these dependencies, by name.
+    _linked_dependencies = ("gmp", "libuv", "openssl")
+
+    def export_sources(self):
+        export_conandata_patches(self)
 
     def layout(self):
         cmake_layout(self, src_folder="src")
@@ -38,8 +45,8 @@ class Lean4Conan(ConanFile):
     def validate(self):
         if self.settings.compiler == "msvc":
             raise ConanInvalidConfiguration(f"{self.ref}: MSVC is not supported")
-        # The package carries their static libraries, see build().
-        for name in self._bundled_libs:
+        # Lean links them into its own binaries, which must not need a shared library.
+        for name in self._linked_dependencies:
             if self.dependencies[name].options.get_safe("shared"):
                 raise ConanInvalidConfiguration(f"{self.ref}: {name} must be a static library")
 
@@ -55,15 +62,9 @@ class Lean4Conan(ConanFile):
     def source(self):
         source = self.conan_data["sources"][self.version]
         Git(self).fetch_commit(source["url"], source["commit"])
-        # Lean compiles these linker flags into its runtime, and lake links every program with
-        # them. Name the libraries, as the paths are in the Conan cache of the builder.
-        cmakelists = os.path.join(self.source_folder, "src", "CMakeLists.txt")
-        append = "string(APPEND LEAN_EXTRA_LINKER_FLAGS"
-        replace_in_file(self, cmakelists, f'{append} " ${{GMP_LIBRARIES}}")', f'{append} " -lgmp")')
-        replace_in_file(self, cmakelists, f'{append} " ${{OPENSSL_LIBRARIES_STR}}")', f'{append} " -lssl -lcrypto")')
-        # libuv's flags are from pkg-config: keep its system libraries.
-        join = 'string(JOIN " " LIBUV_LDFLAGS ${LIBUV_LDFLAGS})'
-        replace_in_file(self, cmakelists, join, f'list(FILTER LIBUV_LDFLAGS EXCLUDE REGEX "^-L")\n  {join}')
+        # Lean compiles its linker flags into its runtime, and lake links every program with
+        # them. The patch names the libraries, as their paths are in the Conan cache of the builder.
+        apply_conandata_patches(self)
 
     def generate(self):
         # Lean only builds with Makefiles, and configures its two stages as
@@ -102,14 +103,16 @@ class Lean4Conan(ConanFile):
         deps = PkgConfigDeps(self)
         deps.set_property("libuv", "pkg_config_name", "libuv")
         deps.generate()
+        # The build of Lean links with the same flags as a user of the package.
+        env = Environment()
+        for libdir in self._linked_libdirs():
+            env.append_path("LIBRARY_PATH", libdir)
+        env.vars(self).save_script("lean_library_path")
+
+    def _linked_libdirs(self):
+        return [self.dependencies[name].cpp_info.libdir for name in self._linked_dependencies]
 
     def build(self):
-        # lib/lean is the only folder that leanc and lake always search, and Lean installs all of
-        # it. The copies make the package independent of where its dependencies are.
-        libdir = os.path.join(self.build_folder, "stage1", "lib", "lean")
-        for name, libs in self._bundled_libs.items():
-            for lib in libs:
-                copy(self, f"lib{lib}.a", src=self.dependencies[name].cpp_info.libdir, dst=libdir)
         cmake = CMake(self)
         cmake.configure()
         cmake.build()
@@ -131,3 +134,8 @@ class Lean4Conan(ConanFile):
         self.cpp_info.libdirs = [os.path.join("lib", "lean")]
         # Lake before the runtime it depends on.
         self.cpp_info.libs = ["Lake", "leanshared"]
+        # The compiler reads LIBRARY_PATH, so that leanc and lake find the libraries that the
+        # linker flags name in the packages of the user's own dependency graph.
+        for libdir in self._linked_libdirs():
+            self.buildenv_info.append_path("LIBRARY_PATH", libdir)
+            self.runenv_info.append_path("LIBRARY_PATH", libdir)

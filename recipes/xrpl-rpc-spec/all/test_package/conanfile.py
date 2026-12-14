@@ -21,11 +21,9 @@ class TestPackageConan(ConanFile):
         cmake_layout(self)
 
     def requirements(self):
-        self.requires(self.tested_reference_str)
+        # xrpl comes first, so that the versions it declares (Boost, zlib) apply to the graph.
         self.requires("xrpl/3.5.0")
-        self.requires("boost/1.91.0", override=True)
-        # xrpl/3.5.0 pins zlib, and Boost takes the newest zlib of a range.
-        self.requires("zlib/1.3.2", override=True)
+        self.requires(self.tested_reference_str)
 
     def build(self):
         cmake = CMake(self)
