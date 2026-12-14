@@ -1,7 +1,7 @@
 sources:
   "2015.03":
-    url: https://github.com/floodyberry/ed25519-donna
-    commit: 8757bd4cd209cb032853ece0ce413f122eef212c
+    url: "https://github.com/floodyberry/ed25519-donna/archive/8757bd4cd209cb032853ece0ce413f122eef212c.tar.gz"
+    sha256: "affbf8078b963f449fdafbc49a1e98389c6abf65fc6d49b051e7cbcf60764d1e"
 patches:
   "2015.03":
     - patch_file: "patches/2015.03-define.patch"

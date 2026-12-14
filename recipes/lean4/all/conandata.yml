@@ -2,3 +2,8 @@ sources:
   "4.34.1":
     url: "https://github.com/leanprover/lean4.git"
     commit: "5045d0056413266e57c625dcd7c365b10e377c52"
+patches:
+  "4.34.1":
+    - patch_file: "patches/4.34.1-linker-flags.patch"
+      patch_description: "Link gmp, libuv and OpenSSL by name, as their paths are valid only on the build machine"
+      patch_type: conan

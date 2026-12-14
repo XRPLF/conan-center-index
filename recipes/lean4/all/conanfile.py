@@ -5,6 +5,8 @@ from io import StringIO
 from conan import ConanFile
 from conan.errors import ConanException, ConanInvalidConfiguration
 from conan.tools.cmake import CMake, CMakeToolchain, cmake_layout
+from conan.tools.env import Environment
+from conan.tools.files import apply_conandata_patches, export_conandata_patches
 from conan.tools.gnu import PkgConfigDeps
 from conan.tools.scm import Git
 
@@ -17,7 +19,10 @@ class Lean4Conan(ConanFile):
     the release commit so that its githash, which lake keys its traces on,
     matches mathlib's olean cache.
 
-    Building needs git and network access (cadical, mimalloc, leantar)."""
+    Building needs git and network access (cadical, mimalloc, leantar).
+
+    leanc and lake link gmp, libuv and OpenSSL by name. In a Conan environment
+    the package puts the folders of those dependencies in LIBRARY_PATH."""
 
     name = "lean4"
     description = "The Lean 4 theorem prover and toolchain"
@@ -28,14 +33,22 @@ class Lean4Conan(ConanFile):
 
     settings = "os", "arch", "compiler", "build_type"
 
+    def export_sources(self):
+        export_conandata_patches(self)
+
     def layout(self):
         cmake_layout(self, src_folder="src")
 
     def validate(self):
         if self.settings.compiler == "msvc":
             raise ConanInvalidConfiguration(f"{self.ref}: MSVC is not supported")
+        # Lean links its requirements into its own binaries, which must not need a shared library.
+        for dependency in self.dependencies.direct_host.values():
+            if dependency.options.get_safe("shared"):
+                raise ConanInvalidConfiguration(f"{self.ref}: {dependency.ref.name} must be a static library")
 
     def requirements(self):
+        # Every Lean program links the libraries of these requirements, by name.
         self.requires("gmp/6.3.0")
         self.requires("libuv/1.53.0")
         self.requires("openssl/[>=3 <4]")
@@ -47,6 +60,7 @@ class Lean4Conan(ConanFile):
     def source(self):
         source = self.conan_data["sources"][self.version]
         Git(self).fetch_commit(source["url"], source["commit"])
+        apply_conandata_patches(self)
 
     def generate(self):
         # Lean only builds with Makefiles, and configures its two stages as
@@ -85,6 +99,14 @@ class Lean4Conan(ConanFile):
         deps = PkgConfigDeps(self)
         deps.set_property("libuv", "pkg_config_name", "libuv")
         deps.generate()
+        # The build of Lean finds gmp, libuv and OpenSSL by name in their Conan packages.
+        env = Environment()
+        for libdir in self._linked_libdirs():
+            env.append_path("LIBRARY_PATH", libdir)
+        env.vars(self).save_script("lean_library_path")
+
+    def _linked_libdirs(self):
+        return [dependency.cpp_info.libdir for dependency in self.dependencies.direct_host.values()]
 
     def build(self):
         cmake = CMake(self)
@@ -108,3 +130,7 @@ class Lean4Conan(ConanFile):
         self.cpp_info.libdirs = [os.path.join("lib", "lean")]
         # Lake before the runtime it depends on.
         self.cpp_info.libs = ["Lake", "leanshared"]
+        # leanc and lake find gmp, libuv and OpenSSL by name in the Conan packages of the user.
+        for libdir in self._linked_libdirs():
+            self.buildenv_info.append_path("LIBRARY_PATH", libdir)
+            self.runenv_info.append_path("LIBRARY_PATH", libdir)
