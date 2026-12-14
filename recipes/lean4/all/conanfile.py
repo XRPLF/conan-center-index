@@ -33,9 +33,6 @@ class Lean4Conan(ConanFile):
 
     settings = "os", "arch", "compiler", "build_type"
 
-    # Every Lean program links the libraries of these dependencies, by name.
-    _linked_dependencies = ("gmp", "libuv", "openssl")
-
     def export_sources(self):
         export_conandata_patches(self)
 
@@ -45,12 +42,13 @@ class Lean4Conan(ConanFile):
     def validate(self):
         if self.settings.compiler == "msvc":
             raise ConanInvalidConfiguration(f"{self.ref}: MSVC is not supported")
-        # Lean links them into its own binaries, which must not need a shared library.
-        for name in self._linked_dependencies:
-            if self.dependencies[name].options.get_safe("shared"):
-                raise ConanInvalidConfiguration(f"{self.ref}: {name} must be a static library")
+        # Lean links its requirements into its own binaries, which must not need a shared library.
+        for dependency in self.dependencies.direct_host.values():
+            if dependency.options.get_safe("shared"):
+                raise ConanInvalidConfiguration(f"{self.ref}: {dependency.ref.name} must be a static library")
 
     def requirements(self):
+        # Every Lean program links the libraries of these requirements, by name.
         self.requires("gmp/6.3.0")
         self.requires("libuv/1.53.0")
         self.requires("openssl/[>=3 <4]")
@@ -62,8 +60,6 @@ class Lean4Conan(ConanFile):
     def source(self):
         source = self.conan_data["sources"][self.version]
         Git(self).fetch_commit(source["url"], source["commit"])
-        # Lean compiles its linker flags into its runtime, and lake links every program with
-        # them. The patch names the libraries, as their paths are in the Conan cache of the builder.
         apply_conandata_patches(self)
 
     def generate(self):
@@ -103,14 +99,14 @@ class Lean4Conan(ConanFile):
         deps = PkgConfigDeps(self)
         deps.set_property("libuv", "pkg_config_name", "libuv")
         deps.generate()
-        # The build of Lean links with the same flags as a user of the package.
+        # The build of Lean finds gmp, libuv and OpenSSL by name in their Conan packages.
         env = Environment()
         for libdir in self._linked_libdirs():
             env.append_path("LIBRARY_PATH", libdir)
         env.vars(self).save_script("lean_library_path")
 
     def _linked_libdirs(self):
-        return [self.dependencies[name].cpp_info.libdir for name in self._linked_dependencies]
+        return [dependency.cpp_info.libdir for dependency in self.dependencies.direct_host.values()]
 
     def build(self):
         cmake = CMake(self)
@@ -134,8 +130,7 @@ class Lean4Conan(ConanFile):
         self.cpp_info.libdirs = [os.path.join("lib", "lean")]
         # Lake before the runtime it depends on.
         self.cpp_info.libs = ["Lake", "leanshared"]
-        # The compiler reads LIBRARY_PATH, so that leanc and lake find the libraries that the
-        # linker flags name in the packages of the user's own dependency graph.
+        # leanc and lake find gmp, libuv and OpenSSL by name in the Conan packages of the user.
         for libdir in self._linked_libdirs():
             self.buildenv_info.append_path("LIBRARY_PATH", libdir)
             self.runenv_info.append_path("LIBRARY_PATH", libdir)
