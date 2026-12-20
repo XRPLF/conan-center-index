@@ -77,6 +77,12 @@ patches:
       patch_description: "Make interval lookups in Boost.ICL work with libc++ 22 and later"
       patch_type: "official"
       patch_source: "https://github.com/boostorg/icl/pull/54"
+    - patch_file: "patches/1.91.0-context-ucontext-macos-layout.patch"
+      patch_description: "Give the ucontext activation record of Boost.Context one layout on macOS, independent of the include order"
+      patch_type: "portability"
+    - patch_file: "patches/1.91.0-context-protected-stack-guard-page.patch"
+      patch_description: "Keep the guard page out of the stack that protected_fixedsize_stack reports, because makecontext clears the stack on macOS arm64"
+      patch_type: "portability"
   "1.90.0":
     - patch_file: "patches/1.88.0-locale-iconv-library-option.patch"
       patch_description: "Optional flag to specify iconv from either libc of libiconv"

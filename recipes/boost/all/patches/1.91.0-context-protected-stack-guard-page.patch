@@ -1,0 +1,31 @@
+diff --git a/boost/context/posix/protected_fixedsize_stack.hpp b/boost/context/posix/protected_fixedsize_stack.hpp
+index cc77d7d..4f922b9 100644
+--- a/boost/context/posix/protected_fixedsize_stack.hpp
++++ b/boost/context/posix/protected_fixedsize_stack.hpp
+@@ -69,9 +69,10 @@ public:
+         boost::ignore_unused(result);
+         BOOST_ASSERT( 0 == result);
+ 
++        // the guard-page is below the stack and not a part of it
+         stack_context sctx;
+-        sctx.size = size__;
+-        sctx.sp = static_cast< char * >( vp) + sctx.size;
++        sctx.size = size__ - traits_type::page_size();
++        sctx.sp = static_cast< char * >( vp) + size__;
+ #if defined(BOOST_USE_VALGRIND)
+         sctx.valgrind_stack_id = VALGRIND_STACK_REGISTER( sctx.sp, vp);
+ #endif
+@@ -85,9 +86,11 @@ public:
+         VALGRIND_STACK_DEREGISTER( sctx.valgrind_stack_id);
+ #endif
+ 
+-        void * vp = static_cast< char * >( sctx.sp) - sctx.size;
++        // the mapping starts with the guard-page
++        const std::size_t size__ = sctx.size + traits_type::page_size();
++        void * vp = static_cast< char * >( sctx.sp) - size__;
+         // conform to POSIX.4 (POSIX.1b-1993, _POSIX_C_SOURCE=199309L)
+-        ::munmap( vp, sctx.size);
++        ::munmap( vp, size__);
+     }
+ };
+ 
