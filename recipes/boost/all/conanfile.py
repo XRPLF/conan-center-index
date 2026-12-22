@@ -1077,8 +1077,7 @@ class BoostConan(ConanFile):
 
     @property
     def _charconv_quadmath_possible(self):
-        return not self.options.header_only and not self.options.get_safe("without_charconv", True) and not self._shared \
-            and self.settings.compiler == "gcc" and str(self.settings.arch) in ("x86", "x86_64")
+        return not self.options.header_only and not self.options.get_safe("without_charconv", True) and not self._shared
 
     @property
     def _charconv_quadmath_marker(self):
@@ -1744,7 +1743,8 @@ class BoostConan(ConanFile):
         rm(self, "*.pdb", os.path.join(self.package_folder, "bin"))
 
         # Boost.Charconv uses libquadmath only when its b2 check for __float128 builds.
-        if self._charconv_quadmath_possible and glob.glob(os.path.join(self.build_folder, "**", "libs", "charconv", "config", "**", "has_float128"), recursive=True):
+        check_programs = glob.glob(os.path.join(self.build_folder, "**", "libs", "charconv", "config", "**", "has_float128*"), recursive=True)
+        if self._charconv_quadmath_possible and any(os.path.basename(f) in ("has_float128", "has_float128.exe") for f in check_programs):
             save(self, os.path.join(self.package_folder, "res", self._charconv_quadmath_marker), "")
 
         if (is_apple_os(self) or self.settings.os == "Linux") and not self._shared and Version(self.version) >= "1.88.0":
