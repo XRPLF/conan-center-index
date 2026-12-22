@@ -77,7 +77,9 @@ class XrplRpcSpecConan(ConanFile):
         self.cpp_info.includedirs = ["include"]
         self.cpp_info.set_property("cmake_file_name", "xrpl-rpc-spec")
         self.cpp_info.set_property("cmake_target_name", "rpcspec::rpcspec")
-        self.cpp_info.requires = ["boost::json"]
+        # Only Clio uses the headers that need Boost.JSON (`rpcspec/backends/BoostJson.hpp`
+        # and `admissionspec/JsonVisitor.hpp`).
+        self.cpp_info.requires = ["boost::json"] if self.options.server == "clio" else ["boost::headers"]
         self.cpp_info.defines = [f"RPCSPEC_IS_{str(self.options.server).upper()}=1"]
 
         # CMakeDeps includes build modules from find_package(xrpl-rpc-spec), so consumers
