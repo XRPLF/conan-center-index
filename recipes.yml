@@ -1,7 +1,6 @@
 # The folder of each version is looked up in recipes/<name>/config.yml.
 recipes:
   - abseil/20260107.1
-  - boost/1.91.0
   - corrosion/0.6.1
   - ed25519/2015.03
   - grpc/1.86.0
