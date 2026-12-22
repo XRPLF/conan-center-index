@@ -1076,6 +1076,15 @@ class BoostConan(ConanFile):
         return self.options.namespace != "boost"
 
     @property
+    def _charconv_quadmath_possible(self):
+        return not self.options.header_only and not self.options.get_safe("without_charconv", True) and not self._shared \
+            and self.settings.compiler == "gcc" and str(self.settings.arch) in ("x86", "x86_64")
+
+    @property
+    def _charconv_quadmath_marker(self):
+        return "boost_charconv_has_quadmath"
+
+    @property
     def _boost_build_dir(self):
         return os.path.join(self.source_folder, "tools", "build")
 
@@ -1733,6 +1742,11 @@ class BoostConan(ConanFile):
                 rename(self, bin_file, os.path.join(self.package_folder, "bin", os.path.basename(bin_file)))
 
         rm(self, "*.pdb", os.path.join(self.package_folder, "bin"))
+
+        # Boost.Charconv uses libquadmath only when its b2 check for __float128 builds.
+        if self._charconv_quadmath_possible and glob.glob(os.path.join(self.build_folder, "**", "libs", "charconv", "config", "**", "has_float128"), recursive=True):
+            save(self, os.path.join(self.package_folder, "res", self._charconv_quadmath_marker), "")
+
         if (is_apple_os(self) or self.settings.os == "Linux") and not self._shared and Version(self.version) >= "1.88.0":
             # FIXME: Boost 1.88 installs both .a and .dylib files for static libraries
             # https://github.com/boostorg/boost/issues/1051
@@ -2056,7 +2070,7 @@ class BoostConan(ConanFile):
 
             # INFO: Boost.Charconv links libquadmath when __float128 is supported
             # https://github.com/boostorg/charconv/blob/boost-1.93.0/build/Jamfile#L27
-            if not self._shared and self.settings.compiler == "gcc" and str(self.settings.arch) in ("x86", "x86_64") and "charconv" in self.cpp_info.components:
+            if "charconv" in self.cpp_info.components and os.path.isfile(os.path.join(self.package_folder, "res", self._charconv_quadmath_marker)):
                 self.cpp_info.components["charconv"].system_libs.append("quadmath")
                 self.cpp_info.components["charconv"].defines.append("BOOST_CHARCONV_HAS_QUADMATH")
 
