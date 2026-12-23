@@ -7,8 +7,13 @@ from pathlib import Path
 
 import yaml
 
-# xrpl-rpc-spec's test_package is written for Clio.
-OPTION_OVERRIDES = {"xrpl-rpc-spec/*:server": "clio"}
+# xrpl-rpc-spec's test_package is written for Clio, which needs Boost.JSON (and
+# Boost.JSON needs Boost.Charconv).
+OPTION_OVERRIDES = {
+    "boost/*:without_charconv": "False",
+    "boost/*:without_json": "False",
+    "xrpl-rpc-spec/*:server": "clio",
+}
 
 # Changing these tests all the recipes.
 CI_FILES = {".github/workflows/export.yml", ".github/scripts/test_matrix.py"}
