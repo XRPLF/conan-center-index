@@ -19,7 +19,7 @@ class XrplRpcSpecConan(ConanFile):
     no_copy_source = True
 
     requires = [
-        "boost/1.91.0",
+        "boost/1.93.0",
     ]
 
     options = {
