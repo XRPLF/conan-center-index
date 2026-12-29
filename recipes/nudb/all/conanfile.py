@@ -22,7 +22,8 @@ class NudbConan(ConanFile):
 
     @property
     def _min_cppstd(self):
-        return 11
+        # The patches of 2.0.9 use the wait and notify of std::atomic
+        return 20 if self.version == "2.0.9" else 11
 
     def export_sources(self):
         export_conandata_patches(self)
