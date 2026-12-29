@@ -1,0 +1,233 @@
+diff -ruN include/nudb/basic_store.hpp include/nudb/basic_store.hpp
+--- include/nudb/basic_store.hpp
++++ include/nudb/basic_store.hpp
+@@ -107,7 +107,7 @@
+ 
+     std::mutex u_;                  // serializes insert()
+     detail::gentex g_;
+-    boost::shared_mutex m_;
++    detail::shared_mutex m_;
+ 
+     error_code ec_;
+     std::atomic<bool> ecb_;         // `true` when ec_ set
+diff -ruN include/nudb/detail/gentex.hpp include/nudb/detail/gentex.hpp
+--- include/nudb/detail/gentex.hpp
++++ include/nudb/detail/gentex.hpp
+@@ -9,8 +9,10 @@
+ #define NUDB_DETAIL_GENTEX_HPP
+ 
+ #include <boost/assert.hpp>
++#include <atomic>
+ #include <condition_variable>
+ #include <cstddef>
++#include <cstdint>
+ #include <mutex>
+ #include <system_error>
+ 
+@@ -19,14 +21,26 @@
+ 
+ //  Generation counting mutex
+ //
++//  A holder takes and releases its count with atomic
++//  operations only. The mutex and the condition variable
++//  serve only the wait in finish().
++//
+ template<class = void>
+ class gentex_t
+ {
+ private:
++    // High 32 bits: the generation.
++    // Low 32 bits: the holders of that generation.
++    // The generation can wrap. finish() waits for the
++    // holders of each earlier generation, thus a holder
++    // only needs to tell the current generation from the
++    // one before it.
++    std::atomic<std::uint64_t> state_{0};
++    // The holders of each earlier generation. A release
++    // can come before start() adds its count, thus the
++    // value can be negative for a short time.
++    std::atomic<std::int64_t> prev_{0};
+     std::mutex m_;
+-    std::size_t gen_ = 0;
+-    std::size_t cur_ = 0;
+-    std::size_t prev_ = 0;
+     std::condition_variable cond_;
+ 
+ public:
+@@ -52,10 +66,14 @@
+ gentex_t<_>::
+ start()
+ {
+-    std::unique_lock<std::mutex> l{m_};
+-    prev_ += cur_;
+-    cur_ = 0;
+-    ++gen_;
++    // Start the next generation with no holders
++    auto s = state_.load();
++    while(! state_.compare_exchange_weak(
++            s, ((s >> 32) + 1) << 32))
++    {
++    }
++    prev_.fetch_add(static_cast<std::int64_t>(
++        s & 0xffffffffULL));
+ }
+ 
+ template<class _>
+@@ -64,7 +82,7 @@
+ finish()
+ {
+     std::unique_lock<std::mutex> l{m_};
+-    while(prev_ > 0)
++    while(prev_.load() > 0)
+         cond_.wait(l);
+ }
+ 
+@@ -73,10 +91,8 @@
+ gentex_t<_>::
+ lock_gen()
+ {
+-    std::lock_guard<
+-        std::mutex> l{m_};
+-    ++cur_;
+-    return gen_;
++    return static_cast<std::size_t>(
++        state_.fetch_add(1) >> 32);
+ }
+ 
+ template<class _>
+@@ -84,16 +100,22 @@
+ gentex_t<_>::
+ unlock_gen(std::size_t gen)
+ {
+-    std::unique_lock<std::mutex> l{m_};
+-    if(gen == gen_)
++    auto s = state_.load();
++    while(static_cast<std::size_t>(s >> 32) == gen)
+     {
+-        --cur_;
++        // The generation is current: release one holder.
++        // A failure loads the new state.
++        if(state_.compare_exchange_weak(s, s - 1))
++            return;
+     }
+-    else
++    if(prev_.fetch_sub(1) == 1)
+     {
+-        --prev_;
+-        if(prev_ == 0)
+-            cond_.notify_all();
++        // Take the mutex, so that a finish() that saw a
++        // holder is in its wait before the notification.
++        {
++            std::lock_guard<std::mutex> l{m_};
++        }
++        cond_.notify_all();
+     }
+ }
+ 
+diff -ruN include/nudb/detail/mutex.hpp include/nudb/detail/mutex.hpp
+--- include/nudb/detail/mutex.hpp
++++ include/nudb/detail/mutex.hpp
+@@ -9,16 +9,99 @@
+ #define NUDB_DETAIL_MUTEX_HPP
+ 
+ #include <boost/thread/lock_types.hpp>
+-#include <boost/thread/shared_mutex.hpp>
++#include <atomic>
++#include <condition_variable>
++#include <cstdint>
++#include <mutex>
+ 
+ namespace nudb {
+ namespace detail {
+ 
++// Shared mutex with writer preference.
++//
++// A shared lock and a shared unlock are one atomic
++// operation each when no writer waits or holds the
++// lock, thus readers do not wait for each other.
++// New readers wait when a writer waits.
++//
++class shared_mutex
++{
++    // Bit 31: a writer waits for the lock or holds it.
++    // Bits 0 to 30: the readers that hold the lock,
++    // and those that are in lock_shared().
++    static constexpr std::uint32_t writer_ = 0x80000000u;
++
++    std::atomic<std::uint32_t> state_{0};
++    std::mutex w_;      // one writer at a time
++    std::mutex m_;      // serves the waits only
++    std::condition_variable cond_;
++
++    // Wake the threads that wait. The empty lock makes
++    // sure that a thread that saw the old state is in
++    // its wait before the notification.
++    void
++    wake()
++    {
++        {
++            std::lock_guard<std::mutex> l{m_};
++        }
++        cond_.notify_all();
++    }
++
++public:
++    shared_mutex() = default;
++    shared_mutex(shared_mutex const&) = delete;
++    shared_mutex& operator=(shared_mutex const&) = delete;
++
++    void
++    lock()
++    {
++        w_.lock();
++        state_.fetch_or(writer_);
++        // Wait until each reader released its count
++        std::unique_lock<std::mutex> l{m_};
++        while(state_.load() != writer_)
++            cond_.wait(l);
++    }
++
++    void
++    unlock()
++    {
++        state_.fetch_and(~writer_);
++        wake();
++        w_.unlock();
++    }
++
++    void
++    lock_shared()
++    {
++        for(;;)
++        {
++            if(! (state_.fetch_add(1) & writer_))
++                return;
++            // A writer waits or holds the lock:
++            // release the count, then wait.
++            unlock_shared();
++            std::unique_lock<std::mutex> l{m_};
++            while(state_.load() & writer_)
++                cond_.wait(l);
++        }
++    }
++
++    void
++    unlock_shared()
++    {
++        // The last count that a waiting writer sees
++        if(state_.fetch_sub(1) == (writer_ | 1))
++            wake();
++    }
++};
++
+ using shared_lock_type =
+-    boost::shared_lock<boost::shared_mutex>;
++    boost::shared_lock<shared_mutex>;
+ 
+ using unique_lock_type =
+-    boost::unique_lock<boost::shared_mutex>;
++    boost::unique_lock<shared_mutex>;
+ 
+ } // detail
+ } // nudb

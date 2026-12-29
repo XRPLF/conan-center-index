@@ -5,3 +5,8 @@ sources:
   "2.0.8":
     url: "https://github.com/CPPAlliance/NuDB/archive/2.0.8.tar.gz"
     sha256: "9b71903d8ba111cd893ab064b9a8b6ac4124ed8bd6b4f67250205bc43c7f13a8"
+patches:
+  "2.0.9":
+    - patch_file: "patches/2.0.9-0001-reader-locks-without-a-mutex.patch"
+      patch_description: "Take the reader locks of fetch() with atomic operations, so that reader threads do not wait for each other"
+      patch_type: "bugfix"
