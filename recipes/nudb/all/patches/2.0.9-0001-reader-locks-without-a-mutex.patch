@@ -128,7 +128,7 @@ diff -ruN include/nudb/detail/gentex.hpp include/nudb/detail/gentex.hpp
 diff -ruN include/nudb/detail/mutex.hpp include/nudb/detail/mutex.hpp
 --- include/nudb/detail/mutex.hpp
 +++ include/nudb/detail/mutex.hpp
-@@ -9,16 +9,99 @@
+@@ -9,16 +9,100 @@
  #define NUDB_DETAIL_MUTEX_HPP
  
  #include <boost/thread/lock_types.hpp>
@@ -146,7 +146,8 @@ diff -ruN include/nudb/detail/mutex.hpp include/nudb/detail/mutex.hpp
 +// A shared lock and a shared unlock are one atomic
 +// operation each when no writer waits or holds the
 +// lock, thus readers do not wait for each other.
-+// New readers wait when a writer waits.
++// New readers wait when a writer waits for the lock
++// or holds it.
 +//
 +class shared_mutex
 +{
