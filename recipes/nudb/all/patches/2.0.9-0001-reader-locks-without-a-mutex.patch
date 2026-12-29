@@ -128,7 +128,7 @@ diff -ruN include/nudb/detail/gentex.hpp include/nudb/detail/gentex.hpp
 diff -ruN include/nudb/detail/mutex.hpp include/nudb/detail/mutex.hpp
 --- include/nudb/detail/mutex.hpp
 +++ include/nudb/detail/mutex.hpp
-@@ -8,17 +8,92 @@
+@@ -8,17 +8,93 @@
  #ifndef NUDB_DETAIL_MUTEX_HPP
  #define NUDB_DETAIL_MUTEX_HPP
  
@@ -152,7 +152,8 @@ diff -ruN include/nudb/detail/mutex.hpp include/nudb/detail/mutex.hpp
 +// and each shared unlock, thus readers wait for each other.
 +// The read lock of glibc is an atomic operation. The kind
 +// PREFER_WRITER_NONRECURSIVE keeps the property that new
-+// readers wait when a writer waits.
++// readers wait when a writer waits for the lock or
++// holds it.
 +//
 +class shared_mutex
 +{
