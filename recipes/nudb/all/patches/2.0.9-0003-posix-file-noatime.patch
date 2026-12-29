@@ -1,0 +1,51 @@
+diff -ruN include/nudb/impl/posix_file.ipp include/nudb/impl/posix_file.ipp
+--- include/nudb/impl/posix_file.ipp
++++ include/nudb/impl/posix_file.ipp
+@@ -13,6 +13,31 @@
+ 
+ namespace nudb {
+ 
++namespace detail {
++
++// Ask the system to not update the "last access" time of
++// the file with each read. Only the owner of a file may
++// ask for this, thus the flag is set after the file is
++// open and not passed to open(): a file that the process
++// may use but does not own opens as before. This is an
++// optimization, so a failure is ignored.
++inline
++void
++posix_set_noatime(int fd)
++{
++#ifdef O_NOATIME
++    int const ev = errno;
++    int const fl = ::fcntl(fd, F_GETFL);
++    if(fl != -1)
++        ::fcntl(fd, F_SETFL, fl | O_NOATIME);
++    errno = ev;
++#else
++    (void)fd;
++#endif
++}
++
++} // detail
++
+ inline
+ posix_file::
+ ~posix_file()
+@@ -63,6 +88,7 @@
+     fd_ = ::open(path.c_str(), result.first | O_CREAT | O_EXCL, 0644);
+     if(fd_ == -1)
+         return last_err(ec);
++    detail::posix_set_noatime(fd_);
+ #ifndef __APPLE__
+     if(::posix_fadvise(fd_, 0, 0, result.second) != 0)
+         return last_err(ec);
+@@ -79,6 +105,7 @@
+     fd_ = ::open(path.c_str(), result.first);
+     if(fd_ == -1)
+         return last_err(ec);
++    detail::posix_set_noatime(fd_);
+ #ifndef __APPLE__
+     if(::posix_fadvise(fd_, 0, 0, result.second) != 0)
+         return last_err(ec);

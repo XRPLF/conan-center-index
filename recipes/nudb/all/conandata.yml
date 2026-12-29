@@ -13,3 +13,7 @@ patches:
     - patch_file: "patches/2.0.9-0002-reader-locks-follow-up.patch"
       patch_description: "Wait in the generation lock with std::atomic (C++20), give the reader counts a cache line of their own, and give each atomic operation its memory order"
       patch_type: "bugfix"
+    - patch_file: "patches/2.0.9-0003-posix-file-noatime.patch"
+      patch_description: "Do not update the last access time of the database files with each read"
+      patch_type: "backport"
+      patch_source: "https://github.com/cppalliance/NuDB/pull/95"
